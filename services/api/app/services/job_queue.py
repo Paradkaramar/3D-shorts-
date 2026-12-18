@@ -124,7 +124,20 @@ def _generation_worker(gen_id: str, settings: Settings) -> None:
             )
 
             try:
-                asset_ids = execute_provider_adapter(gen, settings)
+                def _on_progress(pct: float | None, stage: str, ext_id: str | None) -> None:
+                    update_generation(
+                        gen_id,
+                        progress_pct=pct,
+                        stage=stage,
+                        **({"external_job_id": ext_id} if ext_id else {}),
+                    )
+
+                asset_ids = execute_provider_adapter(
+                    gen,
+                    settings,
+                    progress_cb=_on_progress,
+                    is_cancelled_cb=lambda: _is_cancelled(gen_id),
+                )
                 if _is_cancelled(gen_id):
                     for aid in asset_ids:
                         delete_media_asset(aid)
@@ -147,6 +160,10 @@ def _generation_worker(gen_id: str, settings: Settings) -> None:
                     error=None,
                     output_asset_ids=asset_ids,
                 )
+                return
+
+            except InterruptedError:
+                update_generation(gen_id, status="cancelled", progress_pct=None, stage="Cancelled by user")
                 return
 
             except Exception as exc:  # noqa: BLE001
@@ -263,12 +280,23 @@ def submit_generation_job(payload: dict[str, Any], settings: Settings) -> dict[s
         "dedupe_signature": dedupe_sig,
     }
 
-    if model.disabled_by_policy or not model.configured:
-        stage_label = (
-            "Paid provider disabled by policy"
-            if model.disabled_by_policy
-            else "Provider key not configured"
-        )
+    if model.disabled_by_policy or not model.configured or (
+        model.provider == "Experiential Labs" and not model.can_generate
+    ):
+        if model.provider == "Experiential Labs":
+            stage_label = (
+                "Paid generation disabled by policy"
+                if model.disabled_by_policy
+                else "Insufficient Experiential Labs credits"
+                if model.provider_status == "insufficient_credits"
+                else "Experiential Labs authentication required"
+            )
+        else:
+            stage_label = (
+                "Paid provider disabled by policy"
+                if model.disabled_by_policy
+                else "Provider key not configured"
+            )
         return insert_generation(
             {
                 **base_record,

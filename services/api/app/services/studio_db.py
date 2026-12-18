@@ -216,6 +216,12 @@ def init_studio_db() -> None:
                 conn.execute("ALTER TABLE generations ADD COLUMN idempotency_key TEXT")
             if "dedupe_signature" not in gen_cols:
                 conn.execute("ALTER TABLE generations ADD COLUMN dedupe_signature TEXT")
+            if "external_job_id" not in gen_cols:
+                conn.execute("ALTER TABLE generations ADD COLUMN external_job_id TEXT")
+            if "gateway_request_id" not in gen_cols:
+                conn.execute("ALTER TABLE generations ADD COLUMN gateway_request_id TEXT")
+            if "actual_cost_usd" not in gen_cols:
+                conn.execute("ALTER TABLE generations ADD COLUMN actual_cost_usd REAL")
 
             char_cols = {r["name"] for r in conn.execute("PRAGMA table_info(characters)").fetchall()}
             if "voice_id" not in char_cols:
@@ -767,6 +773,13 @@ def _row_to_generation(row: sqlite3.Row) -> dict[str, Any]:
         "max_attempts": row["max_attempts"] if "max_attempts" in keys else 2,
         "idempotency_key": row["idempotency_key"] if "idempotency_key" in keys else None,
         "dedupe_signature": row["dedupe_signature"] if "dedupe_signature" in keys else None,
+        "external_job_id": row["external_job_id"] if "external_job_id" in keys else None,
+        "gateway_request_id": row["gateway_request_id"] if "gateway_request_id" in keys else None,
+        "actual_cost_usd": (
+            float(row["actual_cost_usd"])
+            if "actual_cost_usd" in keys and row["actual_cost_usd"] is not None
+            else None
+        ),
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
     }

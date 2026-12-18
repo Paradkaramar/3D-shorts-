@@ -72,6 +72,14 @@ class ProviderModelCapability(BaseModel):
     configured: bool = False
     availability_status: Literal["available", "unconfigured", "disabled"] = "unconfigured"
     configuration_hint: str = ""
+    provider_connected: bool = False
+    provider_status: str = "unconfigured"
+    pricing_summary: str | None = None
+    price_per_sec_usd: dict[str, float] = Field(default_factory=dict)
+    wallet_balance_usd: float | None = None
+    can_generate: bool = False
+    credits_url: str | None = None
+    supports_prompt_thinking: bool = True
 
 
 def _is_set(value: str) -> bool:
@@ -708,4 +716,94 @@ def build_model_registry(settings: Settings) -> list[ProviderModelCapability]:
             configuration_hint=sd_hint,
         ),
     ]
+    # ---- EXPERIENTIAL LABS VIDEO GATEWAY (AUTHORIZED MODELS DISCOVERED DYNAMICALLY) ----
+    from app.services.explabs_gateway import (
+        EXPLABS_CREDITS_URL,
+        EXPLABS_DOCS_URL,
+        EXPLABS_VIDEO_SPECS,
+        get_explabs_provider_state,
+    )
+
+    explabs_state = get_explabs_provider_state(settings)
+    if explabs_state["connected"]:
+        explabs_entries = explabs_state["authorized_video_models"]
+    else:
+        # Expose catalog placeholder rows when key is missing or auth fails so the provider
+        # remains inspectable when include_unconfigured=true (never falsely marked connected).
+        explabs_entries = [
+            {
+                "id": slug,
+                "name": spec["name"],
+                "supported_modes": spec["supported_modes"],
+                "aspect_ratios": spec["aspect_ratios"],
+                "video_resolutions": spec["video_resolutions"],
+                "native_durations_sec": spec["native_durations_sec"],
+                "max_native_duration_sec": spec["max_native_duration_sec"],
+                "supports_reference_images": spec["supports_reference_images"],
+                "max_reference_images": spec["max_reference_images"],
+                "supports_first_last_frame": False,
+                "supports_audio": False,
+                "price_per_sec_usd": spec["price_per_sec_usd"],
+                "pricing_summary": spec["pricing_summary"],
+                "estimated_seconds_per_unit": spec["estimated_seconds_per_unit"],
+            }
+            for slug, spec in EXPLABS_VIDEO_SPECS.items()
+        ]
+
+    explabs_configured = bool(explabs_state["connected"])
+    explabs_disabled_by_policy = not settings.enable_paid_providers
+    explabs_avail_status: Literal["available", "unconfigured", "disabled"] = (
+        "available"
+        if explabs_state["can_generate"]
+        else ("disabled" if explabs_disabled_by_policy else "unconfigured")
+    )
+
+    for entry in explabs_entries:
+        rates = entry.get("price_per_sec_usd") or {}
+        min_rate = min(rates.values()) if rates else 0.02
+        default_dur = int((entry.get("native_durations_sec") or [4])[0])
+        catalog.append(
+            ProviderModelCapability(
+                id=entry["id"],
+                name=entry["name"],
+                provider="Experiential Labs",
+                category="video",
+                pricing_tier="paid",
+                paid_provider=True,
+                disabled_by_policy=explabs_disabled_by_policy,
+                supported_modes=list(entry["supported_modes"]),
+                aspect_ratios=list(entry["aspect_ratios"]),
+                video_resolutions=list(entry["video_resolutions"]),
+                native_durations_sec=list(entry["native_durations_sec"]),
+                max_native_duration_sec=int(entry["max_native_duration_sec"]),
+                supports_scene_stitching=False,
+                supported_fps=[],
+                supports_negative_prompt=False,
+                supports_seed=False,
+                supports_audio=False,
+                supports_first_last_frame=False,
+                supports_reference_images=bool(entry["supports_reference_images"]),
+                max_reference_images=int(entry["max_reference_images"]),
+                supports_character_lock=False,
+                consistency_guarantee="best-effort-model-dependent",
+                thinking_levels=[],
+                supports_prompt_thinking=False,
+                max_quantity=1,
+                estimated_credits_per_unit=max(1, int(round(min_rate * default_dur * 100))),
+                estimated_seconds_per_unit=int(entry.get("estimated_seconds_per_unit", 50)),
+                docs_url=EXPLABS_DOCS_URL,
+                required_env_var="EXPLABS_API_KEY",
+                configured=explabs_configured,
+                availability_status=explabs_avail_status,
+                configuration_hint=explabs_state["message"],
+                provider_connected=explabs_configured,
+                provider_status=explabs_state["billing_status"],
+                pricing_summary=entry.get("pricing_summary"),
+                price_per_sec_usd=rates,
+                wallet_balance_usd=explabs_state.get("wallet_balance_usd"),
+                can_generate=bool(explabs_state["can_generate"]),
+                credits_url=EXPLABS_CREDITS_URL,
+            )
+        )
+
     return catalog

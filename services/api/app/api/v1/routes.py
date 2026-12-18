@@ -1,8 +1,11 @@
+from typing import Any
+
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.core.config import Settings, get_settings
 from app.models.capabilities import ProviderModelCapability, build_model_registry
+from app.services.explabs_gateway import clear_explabs_caches, get_explabs_provider_state
 
 router = APIRouter(prefix="/api/v1", tags=["v1"])
 
@@ -22,6 +25,7 @@ class ModelsResponse(BaseModel):
     total_adapters: int
     llm_text_provider: str
     mode_availability: list[ModeAvailability]
+    provider_statuses: dict[str, Any] = Field(default_factory=dict)
     models: list[ProviderModelCapability]
 
 
@@ -79,6 +83,8 @@ def list_models(
         else "none (structured local fallback)"
     )
 
+    explabs_state = get_explabs_provider_state(settings)
+
     tracked_modes = [
         "text-to-image",
         "image-to-image",
@@ -89,9 +95,23 @@ def list_models(
     ]
     mode_avail: list[ModeAvailability] = []
     for mode in tracked_modes:
-        active = [m.name for m in catalog if m.configured and mode in m.supported_modes]
+        active = [
+            m.name
+            for m in catalog
+            if m.configured
+            and not m.disabled_by_policy
+            and (m.provider != "Experiential Labs" or m.can_generate)
+            and mode in m.supported_modes
+        ]
+        connected_blocked = [
+            m.name
+            for m in catalog
+            if m.provider == "Experiential Labs" and m.provider_connected and mode in m.supported_modes
+        ]
         if active:
             reason = f"Active via {', '.join(active)}."
+        elif connected_blocked:
+            reason = explabs_state["message"]
         else:
             reason = (
                 "Unavailable: paid video providers are disabled by default (ENABLE_PAID_PROVIDERS=false)."
@@ -115,8 +135,19 @@ def list_models(
         total_adapters=len(catalog),
         llm_text_provider=llm_provider,
         mode_availability=mode_avail,
+        provider_statuses={"explabs": explabs_state},
         models=filtered,
     )
+
+
+@router.get("/providers/explabs/status")
+def get_explabs_status(
+    refresh: bool = Query(default=False, description="Force fresh GET /v1/models and /api/v1/credits check"),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    if refresh:
+        clear_explabs_caches()
+    return get_explabs_provider_state(settings, force_refresh=refresh)
 
 
 @router.get("/generation/stitch-plan", response_model=StitchPlanResponse)

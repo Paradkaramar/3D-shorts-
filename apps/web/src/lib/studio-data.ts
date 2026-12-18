@@ -33,6 +33,26 @@ export interface ModeAvailability {
   available_model_ids: string[];
 }
 
+export interface ExplabsProviderStatus {
+  provider: string;
+  connected: boolean;
+  auth_status: "connected" | "key_missing" | "auth_failed" | "error";
+  billing_status: "ready" | "paid_disabled" | "insufficient_credits" | "key_missing" | "auth_failed";
+  status_label: string;
+  can_generate: boolean;
+  paid_providers_enabled: boolean;
+  wallet_balance_usd: number | null;
+  total_credits: number | null;
+  total_usage: number | null;
+  plan_tier: string | null;
+  authorized_total: number;
+  authorized_video_count: number;
+  authorized_t2v_count: number;
+  authorized_i2v_count: number;
+  credits_url: string;
+  message: string;
+}
+
 export interface ProviderModelCapability {
   id: string;
   name: string;
@@ -66,6 +86,14 @@ export interface ProviderModelCapability {
   configured: boolean;
   availability_status: "available" | "unconfigured" | "disabled";
   configuration_hint: string;
+  provider_connected?: boolean;
+  provider_status?: string;
+  pricing_summary?: string | null;
+  price_per_sec_usd?: Record<string, number>;
+  wallet_balance_usd?: number | null;
+  can_generate?: boolean;
+  credits_url?: string | null;
+  supports_prompt_thinking?: boolean;
 }
 
 export interface VisualStylePreset {
@@ -395,6 +423,86 @@ export const FALLBACK_MODEL_CATALOG: ProviderModelCapability[] = [
     configured: false,
     availability_status: "unconfigured",
     configuration_hint: "Set free-tier CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in services/api/.env for free FLUX.2 Klein text-to-image and image-to-image.",
+  },
+  {
+    id: "grok-imagine-video-1.5-lite",
+    name: "Grok Imagine Video 1.5 Lite",
+    provider: "Experiential Labs",
+    category: "video",
+    pricing_tier: "paid",
+    paid_provider: true,
+    disabled_by_policy: true,
+    supported_modes: ["text-to-video"],
+    aspect_ratios: ["9:16", "16:9"],
+    image_resolutions: [],
+    video_resolutions: ["480p", "720p", "1080p"],
+    native_durations_sec: [4, 5, 6, 8, 10, 15, 20],
+    max_native_duration_sec: 20,
+    supports_scene_stitching: false,
+    supported_fps: [],
+    supports_negative_prompt: false,
+    supports_seed: false,
+    supports_audio: false,
+    supports_first_last_frame: false,
+    supports_reference_images: false,
+    max_reference_images: 0,
+    supports_character_lock: false,
+    consistency_guarantee: "best-effort-model-dependent",
+    thinking_levels: [],
+    supports_prompt_thinking: false,
+    max_quantity: 1,
+    estimated_credits_per_unit: 10,
+    estimated_seconds_per_unit: 45,
+    docs_url: "https://docs.experientiallabs.ai/reference/create-video",
+    required_env_var: "EXPLABS_API_KEY",
+    configured: false,
+    availability_status: "disabled",
+    configuration_hint: "Set EXPLABS_API_KEY in services/api/.env to connect Experiential Labs.",
+    provider_connected: false,
+    provider_status: "key_missing",
+    pricing_summary: "$0.02/sec",
+    price_per_sec_usd: { default: 0.02, "480p": 0.02, "720p": 0.02, "1080p": 0.02 },
+    credits_url: "https://platform.experientiallabs.ai/credits",
+  },
+  {
+    id: "veo-3.1-lite-generate-preview",
+    name: "Veo 3.1 Lite",
+    provider: "Experiential Labs",
+    category: "video",
+    pricing_tier: "paid",
+    paid_provider: true,
+    disabled_by_policy: true,
+    supported_modes: ["text-to-video", "image-to-video"],
+    aspect_ratios: ["9:16", "16:9"],
+    image_resolutions: [],
+    video_resolutions: ["720p", "1080p"],
+    native_durations_sec: [4, 6, 8],
+    max_native_duration_sec: 8,
+    supports_scene_stitching: false,
+    supported_fps: [],
+    supports_negative_prompt: false,
+    supports_seed: false,
+    supports_audio: false,
+    supports_first_last_frame: false,
+    supports_reference_images: true,
+    max_reference_images: 1,
+    supports_character_lock: false,
+    consistency_guarantee: "best-effort-model-dependent",
+    thinking_levels: [],
+    supports_prompt_thinking: false,
+    max_quantity: 1,
+    estimated_credits_per_unit: 20,
+    estimated_seconds_per_unit: 60,
+    docs_url: "https://docs.experientiallabs.ai/reference/create-video",
+    required_env_var: "EXPLABS_API_KEY",
+    configured: false,
+    availability_status: "disabled",
+    configuration_hint: "Set EXPLABS_API_KEY in services/api/.env to connect Experiential Labs.",
+    provider_connected: false,
+    provider_status: "key_missing",
+    pricing_summary: "$0.05/sec (720p) • $0.08/sec (1080p)",
+    price_per_sec_usd: { "720p": 0.05, "1080p": 0.08 },
+    credits_url: "https://platform.experientiallabs.ai/credits",
   },
   {
     id: "google-veo-3",

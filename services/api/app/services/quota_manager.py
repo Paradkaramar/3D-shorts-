@@ -230,4 +230,28 @@ def get_all_provider_quotas(settings: Settings) -> list[dict[str, Any]]:
                 "last_used_at": usage["last_used_at"],
             }
         )
+    if settings.explabs_api_key.strip():
+        from app.services.explabs_gateway import get_explabs_provider_state
+
+        explabs_st = get_explabs_provider_state(settings)
+        explabs_usage = get_provider_usage_today("Experiential Labs")
+        result.append(
+            {
+                "id": "explabs",
+                "provider": "Experiential Labs",
+                "tier": f"Credit Gateway (${explabs_st.get('wallet_balance_usd') or 0.0:.2f} balance)",
+                "configured": explabs_st["connected"],
+                "status": explabs_st["billing_status"],
+                "requests_today": explabs_usage["request_count"],
+                "units_estimated_today": explabs_usage["units_estimated"],
+                "usage_is_estimated": False,
+                "daily_limit_estimated": None,
+                "remaining_quota_reliable": f"${explabs_st.get('wallet_balance_usd') or 0.0:.2f} USD",
+                "cooldown_until": None,
+                "cooldown_reason": None if explabs_st["can_generate"] else explabs_st["message"],
+                "quota_label": explabs_st["status_label"],
+                "last_used_at": explabs_usage["last_used_at"],
+            }
+        )
+
     return result

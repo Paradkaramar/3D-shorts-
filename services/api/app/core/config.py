@@ -33,6 +33,10 @@ class Settings(BaseSettings):
 
     # Paid AI Providers (disabled by default; never auto-selected)
     enable_paid_providers: bool = False
+    explabs_api_key: str = ""
+    explabs_base_url: str = "https://api.experientiallabs.ai/v1"
+    explabs_catalog_ttl_sec: int = 1800
+    explabs_credits_ttl_sec: int = 30
     openai_api_key: str = ""
     runway_api_key: str = ""
     kling_api_key: str = ""

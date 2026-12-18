@@ -550,7 +550,13 @@ def _execute_local_endpoint(settings: Settings, gen: dict[str, Any]) -> list[str
     return asset_ids
 
 
-def execute_provider_adapter(gen: dict[str, Any], settings: Settings) -> list[str]:
+def execute_provider_adapter(
+    gen: dict[str, Any],
+    settings: Settings,
+    *,
+    progress_cb: Any = None,
+    is_cancelled_cb: Any = None,
+) -> list[str]:
     """Execute the concrete model adapter with strict paid-policy check."""
     model_id = gen["model_id"]
     catalog = {m.id: m for m in build_model_registry(settings)}
@@ -559,6 +565,30 @@ def execute_provider_adapter(gen: dict[str, Any], settings: Settings) -> list[st
         raise ValueError(
             f"Provider '{model.provider}' is a paid provider disabled by default (ENABLE_PAID_PROVIDERS=false)."
         )
+
+    if (model and model.provider == "Experiential Labs") or model_id in {
+        "grok-imagine-video-1.5-lite",
+        "grok-imagine-video",
+        "grok-imagine-video-1.5",
+        "veo-3.1-lite-generate-preview",
+        "veo-3.1-fast-generate-preview",
+        "veo-3.1-generate-preview",
+    }:
+        from app.services.explabs_gateway import execute_explabs_video_generation
+
+        asset_ids, meta = execute_explabs_video_generation(
+            settings,
+            gen,
+            progress_cb=progress_cb,
+            is_cancelled_cb=is_cancelled_cb,
+        )
+        update_generation(
+            gen["id"],
+            external_job_id=meta.get("external_job_id"),
+            gateway_request_id=meta.get("gateway_request_id"),
+            actual_cost_usd=meta.get("actual_cost_usd"),
+        )
+        return asset_ids
 
     if model_id == "pollinations-flux":
         return _execute_pollinations_image(settings, gen)
