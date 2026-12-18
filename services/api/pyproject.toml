@@ -1,0 +1,25 @@
+[project]
+name = "studio3d-api"
+version = "0.1.0"
+description = "Studio3D AI backend API: modular AI generation adapters, 3D scene/character persistence, rendering, and SaaS orchestration."
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.6.0",
+    "httpx>=0.28.0",
+    "python-multipart>=0.0.18",
+    "imageio-ffmpeg>=0.8.2",
+]
+
+[dependency-groups]
+dev = [
+    "playwright>=1.66.0",
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

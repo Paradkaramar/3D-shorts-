@@ -1,0 +1,21 @@
+# Environment & secret files (never commit API keys)
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+
+# Local Studio3D storage & SQLite database
+services/api/storage/
+*.db
+*.sqlite
+*.sqlite3
